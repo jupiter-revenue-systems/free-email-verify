@@ -1,0 +1,225 @@
+{
+  "name": "Email Verify (Kickbox)",
+  "nodes": [
+    {
+      "id": "0286366b-351f-4283-a747-b2622b57a4c0",
+      "name": "Verify Request",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "email-verify",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      }
+    },
+    {
+      "id": "2732c8b9-73a9-4ea7-93ab-e9037baddbb9",
+      "name": "Guard",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Abuse guard: format, dead domain, cache, per-visitor limit. Never blocks a real lead on its own errors.\nconst req = $input.first().json || {};\nconst body = req.body || {};\nconst headers = req.headers || {};\nconst email = String(body.email || '').trim().toLowerCase().slice(0, 254);\nconst site = String(body.site || '').slice(0, 40);\nconst ip = String(headers['cf-connecting-ip'] || headers['x-real-ip'] || String(headers['x-forwarded-for'] || '').split(',')[0] || 'unknown').trim();\nconst store = $getWorkflowStaticData('global');\nconst now = Date.now();\nconst HOUR = 3600e3, TTL = 30 * 24 * HOUR, PER_IP = 10; // cache 30 days, 10 paid checks per visitor per hour\nconst out = (go, answer) => [{ json: Object.assign({ go, email, site, ip }, answer || {}) }];\n\n// 1. Bad format: rejected for free\nif (!/^[^\\s@]+@[^\\s@]+\\.[a-z]{2,}$/i.test(email)) return out(false, { ok: false, result: 'undeliverable', reason: 'invalid_email', disposable: false, suggestion: '' });\n\n// 2. Seen in the last 30 days: answer from the cache for free\nstore.cache = store.cache || {};\nconst hit = store.cache[email];\nif (hit && now - hit.t < TTL) return out(false, Object.assign({ cached: true }, hit.a));\n\n// 3. Domain that doesn't exist: rejected for free (public DNS lookup)\nconst domain = email.split('@')[1];\ntry {\n  const r = await this.helpers.httpRequest({ url: 'https://cloudflare-dns.com/dns-query', qs: { name: domain, type: 'MX' }, headers: { accept: 'application/dns-json' }, json: true, timeout: 1500 });\n  if (r && r.Status === 3) return out(false, { ok: false, result: 'undeliverable', reason: 'invalid_domain', disposable: false, suggestion: '' });\n} catch (e) { /* DNS lookup failed: let Kickbox decide */ }\n\n// 4. Per-visitor limit: past it, emails pass unchecked at no cost\nstore.ips = store.ips || {};\nconst rec = store.ips[ip] && now - store.ips[ip].s < HOUR ? store.ips[ip] : { s: now, n: 0 };\nif (rec.n >= PER_IP) return out(false, { ok: true, result: 'unchecked', reason: 'rate_limited', disposable: false, suggestion: '' });\nrec.n += 1;\nstore.ips[ip] = rec;\n\n// Housekeeping so stored data stays small\nfor (const k of Object.keys(store.ips)) if (now - store.ips[k].s > HOUR) delete store.ips[k];\nconst keys = Object.keys(store.cache);\nif (keys.length > 5000) for (const k of keys) if (now - store.cache[k].t > TTL || keys.length > 8000) delete store.cache[k];\n\nreturn out(true);\n"
+      }
+    },
+    {
+      "id": "ae92426f-8c4a-4eb1-9c50-ea5c8360e6fd",
+      "name": "Need Kickbox?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.go }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "c2396e1c-f687-4bd3-abd7-410d38fedf7c",
+      "name": "Kickbox Verify",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        672,
+        -100
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.kickbox.com/v2/verify",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "email",
+              "value": "={{ $json.email }}"
+            },
+            {
+              "name": "timeout",
+              "value": "3000"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 4000
+        }
+      }
+    },
+    {
+      "id": "0df7d273-c9c0-4c59-b658-7bfc2beb60d4",
+      "name": "Shape Answer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        -100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Block only undeliverable or throwaway. Risky and unknown pass. Errors pass (fail open).\nconst r = $input.first().json || {};\nconst g = $('Guard').first().json;\nconst result = typeof r.result === 'string' ? r.result : 'unknown';\nconst disposable = r.disposable === true;\nconst bad = result === 'undeliverable' || disposable;\nconst a = {\n  ok: !bad,\n  result: r.result ? result : 'unchecked',\n  reason: r.reason || (r.error ? 'service_error' : ''),\n  disposable,\n  suggestion: r.did_you_mean || ''\n};\n// Cache only real answers (not unknown or errors) so repeats cost nothing\nif (['deliverable','undeliverable','risky'].includes(a.result)) {\n  const store = $getWorkflowStaticData('global');\n  store.cache = store.cache || {};\n  store.cache[g.email] = { t: Date.now(), a };\n}\nreturn [{ json: a }];\n"
+      }
+    },
+    {
+      "id": "66f47920-4a3e-43a1-90f8-d1335e6cdfaa",
+      "name": "Reply",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: $json.ok !== false, result: $json.result || 'unchecked', reason: $json.reason || '', disposable: $json.disposable === true, suggestion: $json.suggestion || '' }) }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "e23f950c-fed9-4b0b-9af5-9d7511b89d45",
+      "name": "Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -360
+      ],
+      "parameters": {
+        "width": 760,
+        "height": 240,
+        "content": "## Email Verify (free kit from ekaistone.com/training)\n1. Open **Kickbox Verify** and pick your Query Auth credential (Name: `apikey`, Value: your Kickbox key).\n2. Save and turn the workflow on.\n3. Copy the Production URL from **Verify Request** into your form script.\nOptional: in Verify Request, change Allowed Origins from * to your own site, like https://yoursite.com"
+      }
+    }
+  ],
+  "connections": {
+    "Verify Request": {
+      "main": [
+        [
+          {
+            "node": "Guard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guard": {
+      "main": [
+        [
+          {
+            "node": "Need Kickbox?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Need Kickbox?": {
+      "main": [
+        [
+          {
+            "node": "Kickbox Verify",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kickbox Verify": {
+      "main": [
+        [
+          {
+            "node": "Shape Answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shape Answer": {
+      "main": [
+        [
+          {
+            "node": "Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
