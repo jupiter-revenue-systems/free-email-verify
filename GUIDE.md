@@ -2,7 +2,7 @@
 
 **You'll have:** A check on your lead forms that stops fake and throwaway emails in under a second, and lets every real lead through.
 
-**Time:** 45 minutes, once
+**Time:** One sitting, then it runs on its own
 
 **You need:**
 
@@ -23,9 +23,9 @@ Here's what I set up on lead forms now. Someone types their email. In about a se
 
 It's live on a client's guide pop-up right now. Type a made-up Gmail and you get: That email doesn't exist. Check it and try again. Type a real one and the guide downloads. This guide sets up the same check on your form.
 
-## How it works, in one picture
+## How it works
 
-Your form, your automation, a checking service, then an answer. That's the whole thing.
+Your form → your n8n automation → Kickbox → an answer in under 1 second → block or let it through. That's the whole thing.
 
 1. The visitor types their email. 2. Your form sends it to your n8n automation. 3. n8n asks Kickbox if that inbox is real. 4. The answer comes back in about 0.4 to 1 second, usually before they click the button. 5. Fake or throwaway, the form shows a red line. Real, the form sends like normal.
 
@@ -33,13 +33,13 @@ The key that pays for checks lives only in n8n. It's never on your website, wher
 
 And it never costs you a real lead. If Kickbox or n8n is ever down or slow, the email goes through like normal.
 
-Kickbox gives you 100 free checks. After that it's $5 for 500 checks, about a penny per lead.
+Kickbox gives you 100 free checks. After that it's $5 for 500 checks, under a penny per check.
 
 ## Part 1. Open a free Kickbox account
 
 Kickbox is the service that checks if an inbox is real. Sign up once, and you can make a key for every brand you run.
 
-**Step 1. Sign up and answer 4 questions.** Go to kickbox.com and sign up. It asks 4 questions. Your company name. What you want to use: pick Both, so you can check forms now and clean a list later. How many emails: pick 0 to 100,000. Your email provider: type the tool you send from, or leave it blank.
+**Step 1. Sign up and answer 4 questions.** Go to kickbox.com and sign up. It asks 4 questions. Your company name and industry (pick the closest). What you want to use: pick Both, so you can check forms now and clean a list later. How many emails: pick 0 to 100,000. Your email provider: type the tool you send from, or leave it blank.
 
 ![Kickbox sign-up question 2 of 4, What service would you like to use, with the Both button](images/01-pick-both.webp)
 
@@ -61,11 +61,11 @@ A key is a password that lets your automation ask Kickbox for answers. Make one 
 
 _Why it works: A key that can only check one email at a time can't do much harm if it ever leaks._
 
-**Step 5. Copy the key, once.** Your new key shows in the list and starts with live_. Click the eye, copy it, and go straight to n8n. Don't paste it in a doc, an email or your website.
+**Step 5. Copy the key, once.** Your new key shows in the list and starts with live_. Click the eye, copy it, and go straight to n8n. Don't paste it in a doc, an email or your website. A key that starts with test_ is a sandbox key. It gives fake answers, so use one only to try things without spending credits.
 
 ![The new API key in Kickbox, starting with live_, permission Verify single email address](images/05-key-created.webp)
 
-_Why it works: Keys that start with test_ are sandbox keys. They give fake answers, so use one only to try things without spending credits._
+_Why it works: Anyone who has your key can spend your credits. Kept only in n8n, it never shows on your site._
 
 ## Part 3. Build the check in n8n
 
@@ -118,11 +118,11 @@ Bots and repeat visitors can burn checks. The workflow already does 4 things bef
 
 1. A bad format is rejected for free. 2. A domain that doesn't exist is rejected for free. 3. Every real answer is saved for 30 days, so the same email never costs twice. 4. Each visitor gets at most 10 paid checks an hour. After that, their emails pass without a check.
 
-**Step 13. Turn on auto-recharge with a small pack.** In Kickbox, open Settings, then Billing, and find Auto-Recharge. Add your card there yourself. Pick 500 verifications ($5) when the balance drops below 125, tick Enable auto-recharge, and save. It fires at most 3 times a day, so a bad day costs $15 at most.
+**Step 13. Turn on auto-recharge with a small pack.** In Kickbox, open Settings, then Billing, and find Auto-Recharge. Add your card there yourself. Pick 500 verifications ($5) when the balance drops below 125, tick Enable auto-recharge, and save. It fires at most 3 times a day, so a bad day costs $15 at most. Without credits, the check stops quietly: your form keeps working, but nothing gets blocked.
 
 ![Kickbox Auto-Recharge box: buy 500 verifications for $5.00 when the balance drops below 125](images/07-auto-recharge.webp)
 
-_Why it works: Out of credits, the check stops quietly. Your form keeps working, but nothing gets blocked._
+_Why it works: Credits refill before they run out, so fake emails keep getting stopped, and the daily cap keeps the cost small._
 
 **Step 14. Ask for spike alerts.** In Kickbox, open Settings, then Alerts, and ask for Spike Detection. You get an email when a key gets more checks in an hour than the limit you set.
 
@@ -152,7 +152,9 @@ Count only real leads as leads. Send your Lead event to Meta after the check pas
 
 Use a threat score on forms that matter most, like intake, booking or checkout. Kickbox can score an email from 0 to 5 for abuse history, so you can stop fake bookings. It's early access, so ask Kickbox to turn it on.
 
-> Check the email before it becomes a lead, not after it bounces.
+## The one thing to remember
+
+Check the email before it becomes a lead, not after it bounces.
 
 ## You're done when
 
@@ -162,17 +164,17 @@ Use a threat score on forms that matter most, like intake, booking or checkout. 
 - It works the same on your phone
 - Your Kickbox key lives only in n8n, never on your site
 
-## What this free version doesn't do
+## What this doesn't do
 
 - It checks emails only. A real person with a real email who never buys still gets through.
 - Some inboxes can't be proven either way. Those go through on purpose.
 - Some form builders, like GoHighLevel's own forms, send with their own code. Test that the block holds. If it doesn't, you'll need a custom form.
 - It doesn't clean leads already in your CRM. Kickbox's list upload does that.
 
-## What comes next
+## 3 ways forward
 
-- Do it yourself: your leads are real now. Next, check that your ad numbers are too. Is Your Pixel Lying to You? is the free 10-minute check.
-- With me: on a $750 Strategy Session we use 60 minutes on your forms, your follow-up and your ad numbers, and pick what to fix first.
-- Done for you: want it set up on your forms for you? That's a build, and builds start with the $150 Discovery Call.
+- **Do it yourself:** your leads are real now. Next, check that your ad numbers are too. The free guide "Is Your Pixel Lying to You?" is the 10-minute check: https://ekaistone.com/training?g=pixel-lying
+- **With me:** on a $750 Strategy Session we use 60 minutes on your forms, your follow-up and your ad numbers, and pick what to fix first: https://ekaistone.com/strategy-session
+- **Done for you:** want it set up on your forms for you? That's a build, and builds start with the $150 Discovery Call: https://ekaistone.com/discovery-call
 
-More free trainings: https://ekaistone.com/training
+Free to use. (c) Jupiter Revenue Systems. Don't resell.
